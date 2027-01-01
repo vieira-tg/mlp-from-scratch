@@ -1,30 +1,57 @@
 # mlp-from-scratch
 
-## Contexto acadêmico
+## Sobre
 
-Desenvolvido durante a pós-graduação em IA Aplicada (IFG).
+Projeto desenvolvido na pós-graduação em IA Aplicada (IFG).
 
-## O que é
+Implementa um MLP binário do zero em Python puro, sem numpy e sem bibliotecas de aprendizado de máquina no núcleo. O projeto inclui forward pass, backward pass escrito à mão, otimizador Adam, verificação numérica de gradientes, testes com `pytest` e comparação com scikit-learn e PyTorch no mesmo conjunto de dados.
 
-Este repositório implementa um MLP binário do zero em Python puro, sem numpy e sem bibliotecas de aprendizado de máquina no núcleo da rede. A implementação inclui forward pass, backward pass escrito à mão, otimizador Adam, verificação numérica de gradientes, testes com pytest e comparação com scikit-learn e PyTorch no mesmo conjunto de dados.
-
-O objetivo é tornar visíveis os cálculos que normalmente ficam dentro das bibliotecas: cada peso, bias, ativação e atualização do Adam está em laços `for` explícitos.
+Os cálculos ficam visíveis em laços `for` explícitos: pesos, biases, ativações e atualizações do Adam estão no código.
 
 ## Dataset
 
-Não há dataset externo nem arquivo de dados distribuído no repositório. O arquivo `src/data.py` gera um problema sintético de duas luas (`two moons`) com 600 exemplos, duas features e duas classes:
+O dataset é gerado por `src/data.py`, sem arquivos externos:
 
-- 300 exemplos de cada classe;
+- problema sintético de duas luas (`two moons`) com 600 exemplos, 2 features e 2 classes (300 exemplos por classe);
 - ruído gaussiano com desvio padrão 0.15;
 - seed de geração e divisão igual a 42;
-- divisão estratificada de 70% treino, 15% validação e 15% teste;
+- divisão estratificada: 70% treino (420), 15% validação (90) e 15% teste (90);
 - normalização z-score ajustada apenas no treino.
 
-Como o dataset é gerado pelo próprio código, não há material de terceiros nem dataset sem licença clara sendo redistribuído. Para obter os dados, basta executar `python src/data.py`.
+Para gerar e conferir os dados:
 
-## Como instalar
+```bash
+python src/data.py
+```
 
-Ambiente usado: Python 3.14.4 no Ubuntu 26.04 (Linux), com PyTorch CPU.
+## Estrutura
+
+```text
+mlp-from-scratch/
+├── README.md
+├── requirements.txt
+├── LICENSE
+├── .gitignore
+├── .editorconfig
+├── .gitattributes
+├── src/
+│   ├── mlp_scratch.py       # MLP, forward, backward, Adam e métricas
+│   ├── data.py              # geração, divisão e padronização
+│   ├── gradient_check.py    # verificação por diferenças finitas
+│   ├── compare_sklearn.py   # MLP do zero + scikit-learn
+│   └── compare_pytorch.py   # PyTorch, tabela e gráfico
+├── tests/
+│   └── test_mlp.py
+└── results/
+    ├── phase1_baseline.json
+    ├── metrics.json
+    ├── metrics.md
+    └── loss_curves.png
+```
+
+## Instalação
+
+Ambiente usado: Python 3.14.4 no Linux, com PyTorch CPU.
 
 ```bash
 python3 -m venv .venv
@@ -32,11 +59,11 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
-O arquivo `requirements.txt` fixa as versões efetivamente instaladas. O PyTorch foi instalado como `2.15.0+cpu`; o índice extra acima é necessário para essa variante.
+O `requirements.txt` fixa as versões diretas do projeto. O índice extra é necessário para instalar `torch==2.15.0+cpu`.
 
 ## Como rodar
 
-Execute a partir da raiz do repositório:
+Execute a partir da raiz do repositório, com o ambiente virtual ativado:
 
 ```bash
 python src/data.py
@@ -47,57 +74,31 @@ python src/compare_sklearn.py
 python src/compare_pytorch.py
 ```
 
-A ordem importa: `compare_pytorch.py` acrescenta o bloco do PyTorch ao `results/metrics.json` criado por `compare_sklearn.py` e, ao final, gera também `results/metrics.md` e `results/loss_curves.png`.
-
-## Estrutura de pastas
-
-```text
-mlp-from-scratch/
-├── README.md
-├── requirements.txt
-├── .gitignore
-├── .gitattributes
-├── LICENSE
-├── src/
-│   ├── mlp_scratch.py       # MLP, forward, backward, Adam e métricas
-│   ├── data.py              # geração, split e padronização
-│   ├── gradient_check.py    # diferenças finitas centrais
-│   ├── compare_sklearn.py   # MLP do zero + scikit-learn
-│   └── compare_pytorch.py   # PyTorch, gráfico e tabela
-├── tests/
-│   └── test_mlp.py
-└── results/
-    ├── phase1_baseline.json
-    ├── metrics.json
-    ├── metrics.md
-    └── loss_curves.png
-```
-
-O diretório `.venv/` é local, fica fora do versionamento e não faz parte da estrutura publicada.
+`compare_pytorch.py` acrescenta o bloco do PyTorch em `results/metrics.json` e gera `results/metrics.md` e `results/loss_curves.png`. Por isso, rode `compare_sklearn.py` antes.
 
 ## Configuração do experimento
 
-- Arquitetura: `2 -> 16 -> 16 -> 1`;
-- ativação oculta: ReLU;
-- ativação de saída: sigmoide;
-- perda: entropia cruzada binária;
-- otimizador: Adam;
-- learning rate: 0.01;
-- betas: 0.9 e 0.999;
-- epsilon: 1e-8;
-- épocas: 100;
-- tamanho do lote: 32;
-- seeds dos modelos: 0, 1, 2, 3 e 4.
+- Arquitetura: `2 -> 16 -> 16 -> 1`
+- Ativação oculta: ReLU
+- Ativação de saída: sigmoide
+- Perda: entropia cruzada binária
+- Otimizador: Adam
+- Learning rate: 0.01
+- Betas: 0.9 e 0.999
+- Epsilon: 1e-8
+- Épocas: 100
+- Tamanho do lote: 32
+- Seeds dos modelos: 0, 1, 2, 3 e 4
 
 ## Gradient checking
 
-O `backward` calcula o gradiente analítico de cada peso e bias. O script `src/gradient_check.py` perturba um parâmetro por vez com diferenças finitas centrais, usando `epsilon = 1e-5`, e compara o resultado numérico com o analítico. O erro relativo é `|a - n| / (|a| + |n| + 1e-12)`, em que `a` é o gradiente analítico e `n` é o numérico.
+O `backward` calcula o gradiente analítico de cada peso e bias. O script `src/gradient_check.py` perturba um parâmetro por vez com diferenças finitas centrais usando `epsilon = 1e-5` e compara o resultado numérico com o analítico.
 
-A verificação usa uma rede pequena `2 -> 3 -> 1`, seed 123 e os três primeiros exemplos de treino. O maior erro relativo medido foi `2.753367010601e-09`, abaixo do limite de `1e-5`; a execução terminou com `APROVADO`.
+O erro relativo é `|a - n| / (|a| + |n| + 1e-12)`, em que `a` é o gradiente analítico e `n` é o numérico. A verificação usa uma rede `2 -> 3 -> 1`, seed 123 e os três primeiros exemplos de treino.
 
-## Resultados reais
+## Resultados
 
-A tabela abaixo foi gerada a partir de `results/metrics.json`. Os valores são média ± desvio padrão amostral das 5 seeds, calculados no conjunto de teste com 90 exemplos.
+Média ± desvio padrão amostral das 5 seeds (0 a 4) no conjunto de teste com 90 exemplos:
 
 | Implementação | Acurácia | Acurácia balanceada | Precisão | Recall | F1 | ROC AUC | Log loss | Brier | MCC | Kappa |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -115,38 +116,44 @@ Matrizes de confusão somadas nas 5 seeds:
 | scikit-learn | 225 | 0 | 4 | 221 |
 | PyTorch | 225 | 0 | 4 | 221 |
 
-O baseline inicial de uma seed está em `results/phase1_baseline.json`: perda inicial de treino `0.6923319384`, perda final de treino `0.0187700237`, perda final de validação `0.0060338889` e acurácia de teste `0.9888888889` para a seed 0.
+O baseline da seed 0 está em `results/phase1_baseline.json`: perda inicial de treino `0.6923319384`, perda final de treino `0.0187700237`, perda final de validação `0.0060338889` e acurácia de teste `0.9888888889`.
 
-## Conclusão
+As três implementações apresentam o mesmo desempenho médio nas métricas de classificação, com 4 erros em 450 previsões de teste somadas.
 
-Nas 5 seeds, as três implementações tiveram a mesma acurácia média, o mesmo F1, o mesmo ROC AUC e a mesma matriz de confusão somada. O MLP do zero não superou o scikit-learn e ficou praticamente empatado com o PyTorch: o log loss médio foi `0.0135`, contra `0.0120` do scikit-learn e `0.0137` do PyTorch. A acurácia média é idêntica; a matriz somada tem apenas 4 erros em 450 previsões (90 exemplos × 5 seeds), então os números não sustentam a afirmação de superioridade de qualquer uma das implementações.
+## Glossário
 
-## Diferenças anotadas na comparação
+**Dados e treino**
 
-- A inicialização dos pesos não é idêntica. O MLP do zero usa Xavier/Glorot uniforme com o gerador `random` do Python; o scikit-learn usa a própria inicialização internamente e o PyTorch usa Xavier uniforme com o gerador do próprio PyTorch.
-- A ordem dos mini-lotes não é idêntica entre as três implementações, embora todas usem lote 32, 100 épocas e a mesma seed de modelo. Cada biblioteca tem seu próprio gerador de números aleatórios.
-- O MLP do zero e o PyTorch registram a perda de treino no conjunto completo depois de cada época. O scikit-learn registra a sua própria `loss_curve_` por época.
-- O scikit-learn emitiu `ConvergenceWarning` nas 5 seeds porque atingiu `max_iter=100` sem convergir. O limite foi mantido para respeitar o mesmo número de épocas.
-- Nenhuma implementação usou parada antecipada. O scikit-learn foi configurado com `early_stopping=False`, `alpha=0` e `n_iter_no_change=100`; o MLP do zero e o PyTorch também treinaram as 100 épocas.
-- O conjunto de validação foi registrado, mas não foi usado para escolher época ou modelo.
+- **Ruído gaussiano:** valores aleatórios de uma distribuição normal com média 0 e desvio padrão 0.15, somados às coordenadas dos pontos para que as duas classes se sobreponham.
+- **Seed 42:** semente do gerador aleatório usada para gerar o dataset e dividir os conjuntos; com o mesmo valor, os dados e a divisão são sempre iguais.
+- **Normalização z-score:** transforma cada feature em `(valor - média) / desvio padrão`. No projeto é aplicada às 2 features de entrada, usando média e desvio padrão calculados apenas no treino.
+- **Épocas:** quantidade de passagens completas pelo conjunto de treino (100).
+- **Tamanho do lote:** quantidade de exemplos acumulados antes de cada atualização dos pesos (32).
+- **Seeds dos modelos (0 a 4):** sementes que controlam a inicialização dos pesos e a ordem dos lotes em cada um dos cinco treinos independentes.
 
-## Limitações
+**Modelo e otimização**
 
-- O dataset é sintético e pequeno; os resultados não podem ser generalizados para dados reais.
-- O teste tem apenas 90 exemplos; uma diferença de um exemplo altera a acurácia em aproximadamente 0.0111.
-- O scikit-learn não convergiu em 100 épocas e emitiu avisos de convergência.
-- Não houve busca de hiperparâmetros, validação cruzada, regularização, dropout ou teste estatístico entre as implementações.
-- O PyTorch foi executado somente em CPU.
-- As métricas foram calculadas pelas mesmas funções Python do projeto a partir das probabilidades previstas; não foram usadas implementações externas de métricas.
+- **Arquitetura `2 -> 16 -> 16 -> 1`:** 2 neurônios de entrada (as 2 features), duas camadas ocultas com 16 neurônios cada (ReLU) e 1 neurônio de saída (sigmoide, probabilidade da classe 1).
+- **Entropia cruzada binária:** perda `-[y * log(p) + (1 - y) * log(1 - p)]`, que mede o erro entre o rótulo verdadeiro `y` e a probabilidade prevista `p`.
+- **Atualização do Adam:** o otimizador mantém médias móveis do gradiente (`m`) e do gradiente ao quadrado (`v`) para cada peso e bias e ajusta cada parâmetro com passo adaptativo.
+- **Learning rate (0.01):** tamanho do passo aplicado na atualização dos pesos.
+- **Betas (0.9 e 0.999):** fatores de decaimento das médias móveis do primeiro e do segundo momento do gradiente.
+- **Epsilon (1e-8):** constante pequena somada ao denominador para evitar divisão por zero.
+- **Gradiente analítico:** derivada exata da perda em relação a cada peso e bias, calculada pelo `backward` com a regra da cadeia; o gradient checking compara esse valor com uma aproximação numérica.
+- **Loss de treino:** entropia cruzada binária média sobre todos os exemplos de treino, calculada ao final de cada época em `dataset_loss`.
 
-## Não executado
+**Métricas**
 
-- Treinamento em GPU: não executado.
-- Validação cruzada: não executada.
-- Busca de hiperparâmetros: não executada.
-- Outros datasets: não executados.
-- Teste estatístico entre as implementações: não executado.
+- **Acurácia balanceada:** média entre a sensibilidade (`TP / (TP + FN)`) e a especificidade (`TN / (TN + FP)`).
+- **Precisão:** entre os exemplos previstos como classe 1, a fração que realmente é classe 1 (`TP / (TP + FP)`).
+- **Recall:** entre os exemplos que são classe 1, a fração que o modelo encontrou (`TP / (TP + FN)`).
+- **F1:** média harmônica entre precisão e recall.
+- **ROC AUC:** probabilidade de um exemplo positivo receber score maior que um negativo; 1.0 é o máximo.
+- **Log loss:** entropia cruzada binária média calculada com as probabilidades previstas.
+- **Brier:** média do erro quadrático entre a probabilidade prevista e o rótulo verdadeiro.
+- **MCC:** correlação de Matthews entre rótulos reais e previstos, variando de -1 a 1.
+- **Kappa:** concordância entre previsto e real descontando o que seria esperado por acaso, variando de -1 a 1.
 
 ## Licença
 
-O projeto usa a licença MIT já presente no arquivo `LICENSE`.
+MIT. Veja `LICENSE`.

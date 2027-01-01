@@ -1,12 +1,8 @@
 """Dados sintéticos e divisão treino/validação/teste.
 
-O projeto não encontrou o dataset original citado no enunciado. Para manter o
-repositório público e reproduzível, usamos um problema sintético de duas luas,
-gerado localmente com a biblioteca padrão do Python. Nenhum arquivo externo de
-dados é distribuído. A seed fica fixa e registrada no código.
+O projeto gera localmente um problema sintético de duas luas usando apenas a
+biblioteca padrão do Python. Nenhum arquivo externo de dados é necessário.
 """
-
-from __future__ import annotations
 
 import math
 import random
@@ -21,24 +17,12 @@ TRAIN_RATIO = 0.70
 VAL_RATIO = 0.15
 
 
-def generate_two_moons(
-    n_samples: int = N_SAMPLES,
-    noise: float = NOISE,
-    seed: int = DATA_SEED,
-) -> tuple[list[list[float]], list[int]]:
+def generate_two_moons(n_samples=N_SAMPLES, noise=NOISE, seed=DATA_SEED):
     """Gera duas luas entrelaçadas com ruído gaussiano.
 
-    Entrada:
-        n_samples: número total de exemplos; precisa ser par.
-        noise: desvio padrão do ruído adicionado às duas coordenadas.
-        seed: seed do gerador aleatório.
-
-    Saída:
+    Devolve:
         X: lista com n_samples listas de duas coordenadas.
         y: lista com n_samples rótulos 0 ou 1.
-
-    Critério de pronto: com os valores padrão, a função retorna 600 exemplos,
-    sendo 300 de cada classe, sem usar numpy.
     """
     if n_samples % 2 != 0:
         raise ValueError("n_samples precisa ser par para manter as classes balanceadas.")
@@ -46,64 +30,45 @@ def generate_two_moons(
         raise ValueError("noise não pode ser negativo.")
 
     rng = random.Random(seed)
-    samples: list[tuple[list[float], int]] = []
-    half = n_samples // 2
+    exemplos = []
+    metade = n_samples // 2
 
     # Cada classe é construída separadamente. A segunda lua é refletida e
     # deslocada para produzir a sobreposição típica do problema two moons.
-    for class_id in (0, 1):
-        for _ in range(half):
-            angle = rng.uniform(0.0, math.pi)
-            x1 = math.cos(angle)
-            x2 = math.sin(angle)
+    for classe in (0, 1):
+        for _ in range(metade):
+            angulo = rng.uniform(0.0, math.pi)
+            x1 = math.cos(angulo)
+            x2 = math.sin(angulo)
 
-            if class_id == 1:
+            if classe == 1:
                 x1 = 1.0 - x1
                 x2 = 0.5 - x2
 
             x1 += rng.gauss(0.0, noise)
             x2 += rng.gauss(0.0, noise)
 
-            samples.append(([x1, x2], class_id))
+            exemplos.append(([x1, x2], classe))
 
     # Mistura os exemplos para que a ordem não favoreça nenhuma classe.
-    rng.shuffle(samples)
+    rng.shuffle(exemplos)
 
-    X = [sample[0] for sample in samples]
-    y = [sample[1] for sample in samples]
+    X = [exemplo[0] for exemplo in exemplos]
+    y = [exemplo[1] for exemplo in exemplos]
     return X, y
 
 
-def _shuffle_in_place(values: list, rng: random.Random) -> None:
-    """Embaralha uma lista no lugar usando o gerador informado."""
-    rng.shuffle(values)
-
-
 def stratified_split(
-    X: list[list[float]],
-    y: list[int],
-    seed: int = DATA_SEED,
-    train_ratio: float = TRAIN_RATIO,
-    val_ratio: float = VAL_RATIO,
-) -> tuple[
-    tuple[list[list[float]], list[int]],
-    tuple[list[list[float]], list[int]],
-    tuple[list[list[float]], list[int]],
-]:
+    X,
+    y,
+    seed=DATA_SEED,
+    train_ratio=TRAIN_RATIO,
+    val_ratio=VAL_RATIO,
+):
     """Divide os dados em treino, validação e teste de forma estratificada.
 
-    Entrada:
-        X: features.
-        y: rótulos.
-        seed: seed usada para embaralhar.
-        train_ratio: fração de treino.
-        val_ratio: fração de validação.
-
-    Saída:
+    Devolve:
         (X_train, y_train), (X_val, y_val), (X_test, y_test).
-
-    Critério de pronto: nenhum índice aparece em mais de um conjunto e a
-    proporção de classes é preservada em cada conjunto.
     """
     if len(X) != len(y):
         raise ValueError("X e y precisam ter o mesmo tamanho.")
@@ -115,137 +80,116 @@ def stratified_split(
         raise ValueError("train_ratio + val_ratio precisa ser menor que 1.")
 
     rng = random.Random(seed)
-    indices_by_class: dict[int, list[int]] = {}
+    indices_por_classe = {}
 
-    for index, label in enumerate(y):
-        indices_by_class.setdefault(label, []).append(index)
+    for indice, rotulo in enumerate(y):
+        if rotulo not in indices_por_classe:
+            indices_por_classe[rotulo] = []
+        indices_por_classe[rotulo].append(indice)
 
     # Embaralha os índices de cada classe antes de reparti-los. Assim cada
     # conjunto mantém aproximadamente a mesma proporção de rótulos.
-    for label in sorted(indices_by_class):
-        _shuffle_in_place(indices_by_class[label], rng)
+    for rotulo in sorted(indices_por_classe):
+        rng.shuffle(indices_por_classe[rotulo])
 
-    train_indices: list[int] = []
-    val_indices: list[int] = []
-    test_indices: list[int] = []
+    indices_treino = []
+    indices_val = []
+    indices_teste = []
 
-    for label in sorted(indices_by_class):
-        indices = indices_by_class[label]
-        n_class = len(indices)
-        n_train = int(round(n_class * train_ratio))
-        n_val = int(round(n_class * val_ratio))
+    for rotulo in sorted(indices_por_classe):
+        indices = indices_por_classe[rotulo]
+        total_classe = len(indices)
+        n_treino = int(round(total_classe * train_ratio))
+        n_val = int(round(total_classe * val_ratio))
 
-        if n_train + n_val > n_class:
+        if n_treino + n_val > total_classe:
             raise ValueError("As proporções geram mais exemplos do que os disponíveis.")
 
-        train_indices.extend(indices[:n_train])
-        val_indices.extend(indices[n_train:n_train + n_val])
-        test_indices.extend(indices[n_train + n_val:])
+        indices_treino.extend(indices[:n_treino])
+        indices_val.extend(indices[n_treino:n_treino + n_val])
+        indices_teste.extend(indices[n_treino + n_val:])
 
-    _shuffle_in_place(train_indices, rng)
-    _shuffle_in_place(val_indices, rng)
-    _shuffle_in_place(test_indices, rng)
+    rng.shuffle(indices_treino)
+    rng.shuffle(indices_val)
+    rng.shuffle(indices_teste)
 
-    X_train = [X[index] for index in train_indices]
-    y_train = [y[index] for index in train_indices]
-    X_val = [X[index] for index in val_indices]
-    y_val = [y[index] for index in val_indices]
-    X_test = [X[index] for index in test_indices]
-    y_test = [y[index] for index in test_indices]
+    X_train = [X[indice] for indice in indices_treino]
+    y_train = [y[indice] for indice in indices_treino]
+    X_val = [X[indice] for indice in indices_val]
+    y_val = [y[indice] for indice in indices_val]
+    X_test = [X[indice] for indice in indices_teste]
+    y_test = [y[indice] for indice in indices_teste]
 
     return (X_train, y_train), (X_val, y_val), (X_test, y_test)
 
 
-def standardize_features(
-    X_train: list[list[float]],
-    X_val: list[list[float]],
-    X_test: list[list[float]],
-) -> dict:
-    """Padroniza as features com média e desvio padrão do treino.
-
-    Entrada:
-        X_train, X_val, X_test: listas de features.
-
-    Saída:
-        dicionário com as listas transformadas, além de mean e std usados.
-
-    Critério de pronto: a média de cada coluna do treino fica próxima de zero
-    e o desvio padrão próximo de um, sem olhar validação ou teste.
-    """
+def standardize_features(X_train, X_val, X_test):
+    """Padroniza as features com média e desvio padrão do treino."""
     if not X_train:
         raise ValueError("X_train não pode estar vazio.")
 
     n_features = len(X_train[0])
-    means = [0.0] * n_features
-    stds = [0.0] * n_features
+    medias = [0.0] * n_features
+    desvios = [0.0] * n_features
 
     # Calcula a média de cada coluna usando somente o conjunto de treino.
-    for column in range(n_features):
+    for coluna in range(n_features):
         total = 0.0
-        for row in X_train:
-            total += row[column]
-        means[column] = total / len(X_train)
+        for linha in X_train:
+            total += linha[coluna]
+        medias[coluna] = total / len(X_train)
 
     # Calcula o desvio padrão populacional de cada coluna do treino.
-    for column in range(n_features):
+    for coluna in range(n_features):
         total = 0.0
-        for row in X_train:
-            difference = row[column] - means[column]
-            total += difference * difference
-        variance = total / len(X_train)
-        stds[column] = math.sqrt(variance)
+        for linha in X_train:
+            diferenca = linha[coluna] - medias[coluna]
+            total += diferenca * diferenca
+        variancia = total / len(X_train)
+        desvios[coluna] = math.sqrt(variancia)
 
         # Evita divisão por zero caso alguma coluna seja constante.
-        if stds[column] == 0.0:
-            stds[column] = 1.0
+        if desvios[coluna] == 0.0:
+            desvios[coluna] = 1.0
 
-    def transform(X: list[list[float]]) -> list[list[float]]:
-        transformed: list[list[float]] = []
-        for row in X:
-            new_row: list[float] = []
-            for column in range(n_features):
-                new_row.append((row[column] - means[column]) / stds[column])
-            transformed.append(new_row)
-        return transformed
+    def transformar(X):
+        transformado = []
+        for linha in X:
+            nova_linha = []
+            for coluna in range(n_features):
+                nova_linha.append(
+                    (linha[coluna] - medias[coluna]) / desvios[coluna]
+                )
+            transformado.append(nova_linha)
+        return transformado
 
     return {
-        "X_train": transform(X_train),
-        "X_val": transform(X_val),
-        "X_test": transform(X_test),
-        "mean": means,
-        "std": stds,
+        "X_train": transformar(X_train),
+        "X_val": transformar(X_val),
+        "X_test": transformar(X_test),
+        "mean": medias,
+        "std": desvios,
     }
 
 
-def load_data(seed: int = DATA_SEED) -> dict:
-    """Gera, divide e padroniza o dataset sintético.
-
-    Entrada:
-        seed: seed usada tanto na geração quanto na divisão.
-
-    Saída:
-        dicionário com X_train, y_train, X_val, y_val, X_test, y_test,
-        mean, std, n_features e n_classes.
-
-    Critério de pronto: os três conjuntos existem, são disjuntos e as
-    features estão padronizadas com estatísticas do treino.
-    """
+def load_data(seed=DATA_SEED):
+    """Gera, divide e padroniza o dataset sintético."""
     X, y = generate_two_moons(seed=seed)
     (X_train, y_train), (X_val, y_val), (X_test, y_test) = stratified_split(
         X, y, seed=seed
     )
-    scaled = standardize_features(X_train, X_val, X_test)
+    padronizado = standardize_features(X_train, X_val, X_test)
 
     return {
-        "X_train": scaled["X_train"],
+        "X_train": padronizado["X_train"],
         "y_train": y_train,
-        "X_val": scaled["X_val"],
+        "X_val": padronizado["X_val"],
         "y_val": y_val,
-        "X_test": scaled["X_test"],
+        "X_test": padronizado["X_test"],
         "y_test": y_test,
-        "mean": scaled["mean"],
-        "std": scaled["std"],
-        "n_features": len(scaled["X_train"][0]),
+        "mean": padronizado["mean"],
+        "std": padronizado["std"],
+        "n_features": len(padronizado["X_train"][0]),
         "n_classes": 2,
     }
 

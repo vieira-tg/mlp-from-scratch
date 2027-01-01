@@ -4,8 +4,6 @@ O script compara os gradientes calculados pelo ``backward`` com diferenças
 finitas centrais, parâmetro a parâmetro, usando apenas Python puro.
 """
 
-from __future__ import annotations
-
 import sys
 
 from data import load_data
@@ -16,71 +14,44 @@ from mlp_scratch import MLP
 EPSILON = 1e-5
 
 
-def _mean_loss(model: MLP, X: list[list[float]], y: list[int]) -> float:
-    """Calcula a média da entropia cruzada binária dos exemplos fornecidos."""
-    total = 0.0
-    for index in range(len(X)):
-        probability, _ = model.forward(X[index])
-        total += model.binary_cross_entropy(y[index], probability)
-    return total / len(X)
-
-
-def _mean_gradients(
-    model: MLP, X: list[list[float]], y: list[int]
-) -> tuple[list[list[list[float]]], list[list[float]]]:
+def _mean_gradients(model, X, y):
     """Acumula os gradientes de cada exemplo e devolve a média deles."""
-    total_weights: list[list[list[float]]] = [
-        [[0.0 for _ in row] for row in layer] for layer in model.weights
-    ]
-    total_biases: list[list[float]] = [
-        [0.0 for _ in layer] for layer in model.biases
-    ]
+    total_pesos = model._criar_zeros_pesos()
+    total_vieses = model._criar_zeros_vieses()
 
-    for index in range(len(X)):
-        probability, cache = model.forward(X[index])
-        _ = probability
-        gradients_weights, gradients_biases = model.backward(X[index], y[index], cache)
+    for indice in range(len(X)):
+        probabilidade, cache = model.forward(X[indice])
+        _ = probabilidade
+        gradientes_pesos, gradientes_vieses = model.backward(
+            X[indice], y[indice], cache
+        )
 
-        for layer_index in range(len(model.weights)):
-            for neuron in range(len(model.weights[layer_index])):
-                for previous in range(len(model.weights[layer_index][neuron])):
-                    total_weights[layer_index][neuron][previous] += (
-                        gradients_weights[layer_index][neuron][previous]
+        for camada in range(len(model.weights)):
+            for neuronio in range(len(model.weights[camada])):
+                for anterior in range(len(model.weights[camada][neuronio])):
+                    total_pesos[camada][neuronio][anterior] += (
+                        gradientes_pesos[camada][neuronio][anterior]
                     )
-                total_biases[layer_index][neuron] += (
-                    gradients_biases[layer_index][neuron]
+                total_vieses[camada][neuronio] += (
+                    gradientes_vieses[camada][neuronio]
                 )
 
-    for layer_index in range(len(model.weights)):
-        for neuron in range(len(model.weights[layer_index])):
-            for previous in range(len(model.weights[layer_index][neuron])):
-                total_weights[layer_index][neuron][previous] /= len(X)
-            total_biases[layer_index][neuron] /= len(X)
+    for camada in range(len(model.weights)):
+        for neuronio in range(len(model.weights[camada])):
+            for anterior in range(len(model.weights[camada][neuronio])):
+                total_pesos[camada][neuronio][anterior] /= len(X)
+            total_vieses[camada][neuronio] /= len(X)
 
-    return total_weights, total_biases
+    return total_pesos, total_vieses
 
 
-def _relative_error(analytic: float, numerical: float) -> float:
+def _relative_error(analytic, numerical):
     """Calcula o erro relativo entre o gradiente analítico e o numérico."""
     return abs(analytic - numerical) / (abs(analytic) + abs(numerical) + 1e-12)
 
 
-def check_gradients(
-    seed: int = 123,
-    n_examples: int = 3,
-    hidden_sizes: tuple[int, ...] = (3,),
-) -> dict:
-    """Compara cada gradiente analítico com sua diferença finita central.
-
-    Entrada:
-        seed: seed usada para inicializar a rede.
-        n_examples: quantidade de exemplos de treino usados na verificação.
-        hidden_sizes: tamanhos das camadas ocultas.
-
-    Saída:
-        dicionário com o maior erro relativo, o parâmetro que o produziu e as
-        contagens de pesos e biases verificados.
-    """
+def check_gradients(seed=123, n_examples=3, hidden_sizes=(3,)):
+    """Compara cada gradiente analítico com sua diferença finita central."""
     data = load_data()
     X = data["X_train"][:n_examples]
     y = data["y_train"][:n_examples]
@@ -88,82 +59,82 @@ def check_gradients(
     layer_sizes = [2, *hidden_sizes, 1]
     model = MLP(layer_sizes, seed=seed)
 
-    analytic_weights, analytic_biases = _mean_gradients(model, X, y)
+    pesos_analiticos, vieses_analiticos = _mean_gradients(model, X, y)
 
-    max_relative_error = 0.0
-    max_parameter = ""
-    weights_checked = 0
-    biases_checked = 0
+    maior_erro_relativo = 0.0
+    maior_parametro = ""
+    pesos_verificados = 0
+    vieses_verificados = 0
 
     # Verifica cada peso alterando apenas um parâmetro por vez.
-    for layer_index in range(len(model.weights)):
-        for neuron in range(len(model.weights[layer_index])):
-            for previous in range(len(model.weights[layer_index][neuron])):
-                original = model.weights[layer_index][neuron][previous]
+    for camada in range(len(model.weights)):
+        for neuronio in range(len(model.weights[camada])):
+            for anterior in range(len(model.weights[camada][neuronio])):
+                original = model.weights[camada][neuronio][anterior]
 
-                model.weights[layer_index][neuron][previous] = original + EPSILON
-                loss_plus = _mean_loss(model, X, y)
+                model.weights[camada][neuronio][anterior] = original + EPSILON
+                perda_mais = model.dataset_loss(X, y)
 
-                model.weights[layer_index][neuron][previous] = original - EPSILON
-                loss_minus = _mean_loss(model, X, y)
+                model.weights[camada][neuronio][anterior] = original - EPSILON
+                perda_menos = model.dataset_loss(X, y)
 
                 # Restaura exatamente o valor original antes de continuar.
-                model.weights[layer_index][neuron][previous] = original
+                model.weights[camada][neuronio][anterior] = original
 
-                numerical = (loss_plus - loss_minus) / (2.0 * EPSILON)
-                analytic = analytic_weights[layer_index][neuron][previous]
-                error = _relative_error(analytic, numerical)
-                weights_checked += 1
+                numerico = (perda_mais - perda_menos) / (2.0 * EPSILON)
+                analitico = pesos_analiticos[camada][neuronio][anterior]
+                erro = _relative_error(analitico, numerico)
+                pesos_verificados += 1
 
-                if error > max_relative_error:
-                    max_relative_error = error
-                    max_parameter = (
-                        f"weights[{layer_index}][{neuron}][{previous}]"
+                if erro > maior_erro_relativo:
+                    maior_erro_relativo = erro
+                    maior_parametro = (
+                        f"weights[{camada}][{neuronio}][{anterior}]"
                     )
 
     # Verifica cada bias da mesma forma.
-    for layer_index in range(len(model.biases)):
-        for neuron in range(len(model.biases[layer_index])):
-            original = model.biases[layer_index][neuron]
+    for camada in range(len(model.biases)):
+        for neuronio in range(len(model.biases[camada])):
+            original = model.biases[camada][neuronio]
 
-            model.biases[layer_index][neuron] = original + EPSILON
-            loss_plus = _mean_loss(model, X, y)
+            model.biases[camada][neuronio] = original + EPSILON
+            perda_mais = model.dataset_loss(X, y)
 
-            model.biases[layer_index][neuron] = original - EPSILON
-            loss_minus = _mean_loss(model, X, y)
+            model.biases[camada][neuronio] = original - EPSILON
+            perda_menos = model.dataset_loss(X, y)
 
             # Restaura exatamente o valor original antes de continuar.
-            model.biases[layer_index][neuron] = original
+            model.biases[camada][neuronio] = original
 
-            numerical = (loss_plus - loss_minus) / (2.0 * EPSILON)
-            analytic = analytic_biases[layer_index][neuron]
-            error = _relative_error(analytic, numerical)
-            biases_checked += 1
+            numerico = (perda_mais - perda_menos) / (2.0 * EPSILON)
+            analitico = vieses_analiticos[camada][neuronio]
+            erro = _relative_error(analitico, numerico)
+            vieses_verificados += 1
 
-            if error > max_relative_error:
-                max_relative_error = error
-                max_parameter = f"biases[{layer_index}][{neuron}]"
+            if erro > maior_erro_relativo:
+                maior_erro_relativo = erro
+                maior_parametro = f"biases[{camada}][{neuronio}]"
 
     return {
-        "max_relative_error": max_relative_error,
-        "max_parameter": max_parameter,
-        "weights_checked": weights_checked,
-        "biases_checked": biases_checked,
+        "max_relative_error": maior_erro_relativo,
+        "max_parameter": maior_parametro,
+        "weights_checked": pesos_verificados,
+        "biases_checked": vieses_verificados,
         "epsilon": EPSILON,
         "n_examples": n_examples,
     }
 
 
-def main() -> None:
+def main():
     """Executa a verificação e reporta o resultado no console."""
-    result = check_gradients()
+    resultado = check_gradients()
 
-    print(f"Maior erro relativo: {result['max_relative_error']:.12e}")
-    print(f"Pesos verificados: {result['weights_checked']}")
-    print(f"Biases verificados: {result['biases_checked']}")
-    print(f"Parâmetro com maior erro: {result['max_parameter']}")
+    print(f"Maior erro relativo: {resultado['max_relative_error']:.12e}")
+    print(f"Pesos verificados: {resultado['weights_checked']}")
+    print(f"Biases verificados: {resultado['biases_checked']}")
+    print(f"Parâmetro com maior erro: {resultado['max_parameter']}")
 
-    if result["max_relative_error"] < 1e-5:
+    if resultado["max_relative_error"] < 1e-5:
         print("APROVADO")
         sys.exit(0)
 

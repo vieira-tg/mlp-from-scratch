@@ -1,7 +1,5 @@
 """Testes do MLP implementado do zero."""
 
-from __future__ import annotations
-
 import sys
 from pathlib import Path
 
@@ -9,12 +7,12 @@ from pathlib import Path
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC_DIR))
 
-from data import load_data  # noqa: E402
-from gradient_check import check_gradients  # noqa: E402
-from mlp_scratch import MLP  # noqa: E402
+from data import load_data
+from gradient_check import check_gradients
+from mlp_scratch import MLP
 
 
-def test_forward_output_shapes() -> None:
+def test_forward_output_shapes():
     """As ativações e a saída devem ter as formas definidas pela arquitetura."""
     model = MLP([2, 4, 3, 1], seed=1)
     probability, cache = model.forward([0.5, -0.2])
@@ -29,7 +27,7 @@ def test_forward_output_shapes() -> None:
     assert [len(layer) for layer in pre_activations] == [4, 3, 1]
 
 
-def test_xor_loss_decreases() -> None:
+def test_xor_loss_decreases():
     """A perda final no XOR deve ser menor que a perda inicial."""
     X = [
         [0.0, 0.0],
@@ -48,13 +46,13 @@ def test_xor_loss_decreases() -> None:
     assert model.predict(X) == [0, 1, 1, 0]
 
 
-def test_gradient_check_passes() -> None:
+def test_gradient_check_passes():
     """O gradient checking deve ficar abaixo do limite definido no projeto."""
     result = check_gradients()
     assert result["max_relative_error"] < 1e-5
 
 
-def test_same_seed_same_result() -> None:
+def test_same_seed_same_result():
     """Duas redes criadas e treinadas com a mesma seed devem ser idênticas."""
     data = load_data()
     X = data["X_train"][:12]
